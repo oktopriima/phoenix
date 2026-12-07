@@ -11,17 +11,17 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v4"
+	"github.com/oktopriima/phoenix/pkg/config"
+	"github.com/oktopriima/phoenix/pkg/health"
+	authHandler "github.com/oktopriima/phoenix/src/app/domain/http/auth"
+	userHandler "github.com/oktopriima/phoenix/src/app/domain/http/user"
+	"github.com/oktopriima/phoenix/src/app/entity/models"
+	"github.com/oktopriima/phoenix/src/app/helper"
+	"github.com/oktopriima/phoenix/src/app/modules/base/repo"
+	"github.com/oktopriima/phoenix/src/app/usecase/auth"
+	"github.com/oktopriima/phoenix/src/app/usecase/user"
+	"github.com/oktopriima/phoenix/src/cmd/application/server"
 	"github.com/oktopriima/thor/jwt"
-	"gitlab.com/parknparcel/phoenix/pkg/config"
-	"gitlab.com/parknparcel/phoenix/pkg/health"
-	authHandler "gitlab.com/parknparcel/phoenix/src/app/domain/http/auth"
-	userHandler "gitlab.com/parknparcel/phoenix/src/app/domain/http/user"
-	"gitlab.com/parknparcel/phoenix/src/app/entity/models"
-	"gitlab.com/parknparcel/phoenix/src/app/helper"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/repo"
-	"gitlab.com/parknparcel/phoenix/src/app/usecase/auth"
-	"gitlab.com/parknparcel/phoenix/src/app/usecase/user"
-	"gitlab.com/parknparcel/phoenix/src/cmd/application/server"
 )
 
 type fakeUsers struct {

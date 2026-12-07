@@ -1,8 +1,8 @@
 package bootstrap
 
 import (
-	authHandler "gitlab.com/parknparcel/phoenix/src/app/domain/http/auth"
-	userHandler "gitlab.com/parknparcel/phoenix/src/app/domain/http/user"
+	authHandler "github.com/oktopriima/phoenix/src/app/domain/http/auth"
+	userHandler "github.com/oktopriima/phoenix/src/app/domain/http/user"
 	"go.uber.org/dig"
 )
 

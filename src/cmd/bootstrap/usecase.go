@@ -1,8 +1,8 @@
 package bootstrap
 
 import (
-	"gitlab.com/parknparcel/phoenix/src/app/usecase/auth"
-	"gitlab.com/parknparcel/phoenix/src/app/usecase/user"
+	"github.com/oktopriima/phoenix/src/app/usecase/auth"
+	"github.com/oktopriima/phoenix/src/app/usecase/user"
 	"go.uber.org/dig"
 )
 

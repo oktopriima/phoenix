@@ -3,7 +3,7 @@ package dto
 import (
 	"time"
 
-	"gitlab.com/parknparcel/phoenix/src/app/entity/models"
+	"github.com/oktopriima/phoenix/src/app/entity/models"
 )
 
 // UserResponse is what the API shows of a user. Build it from the model instead of

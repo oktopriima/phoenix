@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/oktopriima/phoenix/src/app/entity/models"
+	"github.com/oktopriima/phoenix/src/app/helper"
+	"github.com/oktopriima/phoenix/src/app/modules/base/apperror"
+	"github.com/oktopriima/phoenix/src/app/modules/base/repo"
+	"github.com/oktopriima/phoenix/src/app/usecase/auth/dto"
 	"github.com/oktopriima/thor/jwt"
-	"gitlab.com/parknparcel/phoenix/src/app/entity/models"
-	"gitlab.com/parknparcel/phoenix/src/app/helper"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/apperror"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/repo"
-	"gitlab.com/parknparcel/phoenix/src/app/usecase/auth/dto"
 )
 
 type fakeUsers struct {

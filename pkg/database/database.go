@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"time"
 
-	"gitlab.com/parknparcel/phoenix/pkg/config"
-	"gitlab.com/parknparcel/phoenix/pkg/logger"
+	"github.com/oktopriima/phoenix/pkg/config"
+	"github.com/oktopriima/phoenix/pkg/logger"
 	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"

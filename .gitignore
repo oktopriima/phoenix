@@ -6,3 +6,4 @@ bin
 .env
 .env.*
 coverage.out
+/phoenix

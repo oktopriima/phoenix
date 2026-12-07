@@ -1,8 +1,8 @@
 package bootstrap
 
 import (
-	"gitlab.com/parknparcel/phoenix/pkg/cache"
-	"gitlab.com/parknparcel/phoenix/pkg/database"
+	"github.com/oktopriima/phoenix/pkg/cache"
+	"github.com/oktopriima/phoenix/pkg/database"
 	"go.uber.org/dig"
 )
 

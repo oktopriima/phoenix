@@ -89,6 +89,20 @@ go mod vendor   # only if you build from vendor/
 
 Commit `go.mod` and `go.sum`.
 
+<!-- phoenix:template:start -->
+## Changing the template or the CLI
+
+The CLI in `src/cmd/phoenix/` copies this repository into new projects. `go test ./src/cmd/phoenix/`
+generates a project from your working copy and runs `go vet` and `go test` inside it, so a template change
+that breaks new projects fails there. To try the CLI by hand:
+
+```sh
+go run ./src/cmd/phoenix create try-api --template . --dir /tmp/try-api
+```
+
+A new template version reaches users when you push a tag (see the readme).
+<!-- phoenix:template:end -->
+
 ## Before opening a merge request
 
 - [ ] `go test -race ./...` passes, and new usecases and routes have tests

@@ -1,15 +1,65 @@
 # PHOENIX
 
+<!-- TODO: describe what this service does, who calls it and which tables it owns. -->
+
+<!-- phoenix:template:start -->
 ## Why "Phoenix"?
 In Marvel Comics, the Phoenix Force is a cosmic entity of rebirth: whatever it touches rises again from
 its own ashes. This repository works the same way. It's the HTTP-only core of
-[Abyss](https://gitlab.com/parknparcel/abyss), and every new API project starts as a copy of it.
+[Abyss](https://gitlab.com/parknparcel/abyss), and every new API project is born from it.
 
 ## What is this?
 A boilerplate for Go HTTP API services at Park N Parcel. It has the same layout and conventions as Abyss,
 without the Pub/Sub consumer, the queue worker, MongoDB and the SingPost / J&T integrations.
 
-Included:
+## Creating a project
+
+Install the CLI once:
+
+```sh
+go install github.com/oktopriima/phoenix/src/cmd/phoenix@latest
+```
+
+`go install` puts the binary in `$(go env GOPATH)/bin`, so add that folder to your `PATH`.
+Then create a project:
+
+```sh
+phoenix create driver-api --module gitlab.com/parknparcel/driver-api
+```
+
+The CLI downloads this repository at the version matching the CLI and writes `./driver-api` with:
+
+- the Go module renamed to `--module` (default: the project name)
+- `phoenix` replaced by the project name in the Dockerfile, GitLab CI, `example.env`, the docs and the defaults
+- the CLI, this section and other template-only parts removed
+- a fresh `git init` (skip it with `--no-git`)
+
+| Flag | Description |
+| --- | --- |
+| `--module <path>` | Go module path, e.g. `gitlab.com/parknparcel/driver-api` |
+| `--dir <path>` | where to create the project (default: `./<name>`) |
+| `--ref <ref>` | template branch, tag or commit (default: the CLI's own version, or `master` for a local build) |
+| `--template <path>` | use a local checkout instead of downloading, e.g. to try template changes |
+| `--no-git` | don't run `git init` |
+
+Project names are 2-50 lowercase letters, digits and dashes, because they become the Docker image and
+Kubernetes deployment name.
+
+### Releasing a template version
+
+Tag the commit and push the tag. `go install ...@v0.2.0` then installs that CLI, which downloads the
+template at `v0.2.0`, so the CLI and the template it writes always match.
+
+```sh
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+The CLI lives in `src/cmd/phoenix/` and uses only the standard library.
+Parts of a Markdown file that only make sense in this repository go between `phoenix:template` start
+and end HTML comments; the CLI deletes them from new projects.
+<!-- phoenix:template:end -->
+
+## What's included
 
 - **HTTP server** on [Echo](https://echo.labstack.com/), with graceful shutdown on SIGTERM
 - **MySQL or Postgres** through [GORM](https://gorm.io/). The service never migrates the schema; it
@@ -144,28 +194,6 @@ curl -s localhost:8000/api/v1/users/me -H "Authorization: Bearer <access_token>"
 A usecase decides the status by returning an `apperror` (`apperror.NotFound("user not found")`). Any
 other error becomes a 500, and its details are only written to the log, together with the request ID
 (`X-Request-Id` response header).
-
-## Starting a new project from Phoenix
-
-1. Copy the repository without its history:
-
-   ```sh
-   cp -R phoenix my-service && cd my-service && rm -rf .git log vendor && git init
-   ```
-
-2. Rename the Go module and the image:
-
-   ```sh
-   grep -rl 'gitlab.com/parknparcel/phoenix' --include='*.go' --include=go.mod . \
-     | xargs sed -i '' 's#gitlab.com/parknparcel/phoenix#gitlab.com/parknparcel/my-service#g'
-   sed -i '' 's/phoenix/my-service/g' Dockerfile .gitlab-ci.yml example.env
-   ```
-
-   (On Linux, use `sed -i` without `''`.)
-
-3. Replace the example: point `models.User` at your table, or delete the `auth` / `user` packages and
-   their lines in `src/cmd/bootstrap/` and `router/`.
-4. Update this readme: name, purpose, endpoints and configuration.
 
 ## Adding an endpoint
 

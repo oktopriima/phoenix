@@ -6,9 +6,9 @@ import (
 
 	"github.com/oktopriima/thor/jwt"
 
+	"github.com/oktopriima/phoenix/pkg/health"
+	"github.com/oktopriima/phoenix/src/cmd/application/router"
 	"github.com/redis/go-redis/v9"
-	"gitlab.com/parknparcel/phoenix/pkg/health"
-	"gitlab.com/parknparcel/phoenix/src/cmd/application/router"
 	"go.uber.org/dig"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"

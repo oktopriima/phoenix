@@ -1,8 +1,8 @@
 package bootstrap
 
 import (
-	"gitlab.com/parknparcel/phoenix/pkg/config"
-	"gitlab.com/parknparcel/phoenix/src/cmd/application/server"
+	"github.com/oktopriima/phoenix/pkg/config"
+	"github.com/oktopriima/phoenix/src/cmd/application/server"
 	"go.uber.org/dig"
 )
 

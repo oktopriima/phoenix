@@ -4,10 +4,10 @@ import (
 	"strconv"
 
 	"github.com/labstack/echo/v4"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/apperror"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/response"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/middleware"
-	"gitlab.com/parknparcel/phoenix/src/app/usecase/user"
+	"github.com/oktopriima/phoenix/src/app/modules/base/apperror"
+	"github.com/oktopriima/phoenix/src/app/modules/base/response"
+	"github.com/oktopriima/phoenix/src/app/modules/middleware"
+	"github.com/oktopriima/phoenix/src/app/usecase/user"
 )
 
 type Handler interface {

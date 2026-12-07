@@ -1,8 +1,8 @@
 package router
 
 import (
-	"gitlab.com/parknparcel/phoenix/src/app/domain/http/auth"
-	"gitlab.com/parknparcel/phoenix/src/app/domain/http/user"
+	"github.com/oktopriima/phoenix/src/app/domain/http/auth"
+	"github.com/oktopriima/phoenix/src/app/domain/http/user"
 	"go.uber.org/dig"
 )
 

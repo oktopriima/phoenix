@@ -8,11 +8,11 @@ import (
 
 	"github.com/labstack/echo/v4"
 	echoMiddleware "github.com/labstack/echo/v4/middleware"
+	"github.com/oktopriima/phoenix/pkg/config"
+	"github.com/oktopriima/phoenix/pkg/health"
+	"github.com/oktopriima/phoenix/pkg/logger"
+	"github.com/oktopriima/phoenix/src/app/modules/middleware"
 	"github.com/oktopriima/thor/jwt"
-	"gitlab.com/parknparcel/phoenix/pkg/config"
-	"gitlab.com/parknparcel/phoenix/pkg/health"
-	"gitlab.com/parknparcel/phoenix/pkg/logger"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/middleware"
 )
 
 // NewHttpRouter registers the global middleware, the health endpoints, and the API routes.

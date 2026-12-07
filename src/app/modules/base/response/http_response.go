@@ -11,7 +11,7 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/labstack/echo/v4"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/apperror"
+	"github.com/oktopriima/phoenix/src/app/modules/base/apperror"
 )
 
 type SingleApiResponse struct {

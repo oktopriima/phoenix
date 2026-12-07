@@ -2,8 +2,8 @@
 package cache
 
 import (
+	"github.com/oktopriima/phoenix/pkg/config"
 	"github.com/redis/go-redis/v9"
-	"gitlab.com/parknparcel/phoenix/pkg/config"
 )
 
 // Open returns a Redis client, or nil when REDIS_ADDRESS is empty so the service can run without Redis.

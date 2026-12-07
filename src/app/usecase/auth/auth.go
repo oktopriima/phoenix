@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/oktopriima/phoenix/src/app/helper"
+	"github.com/oktopriima/phoenix/src/app/modules/base/apperror"
+	"github.com/oktopriima/phoenix/src/app/modules/base/repo"
+	"github.com/oktopriima/phoenix/src/app/repository/contract"
+	"github.com/oktopriima/phoenix/src/app/usecase/auth/dto"
 	"github.com/oktopriima/thor/jwt"
-	"gitlab.com/parknparcel/phoenix/src/app/helper"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/apperror"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/repo"
-	"gitlab.com/parknparcel/phoenix/src/app/repository/contract"
-	"gitlab.com/parknparcel/phoenix/src/app/usecase/auth/dto"
 )
 
 type Usecase interface {

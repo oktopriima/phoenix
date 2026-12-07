@@ -1,7 +1,7 @@
 package bootstrap
 
 import (
-	"gitlab.com/parknparcel/phoenix/src/app/repository"
+	"github.com/oktopriima/phoenix/src/app/repository"
 	"go.uber.org/dig"
 )
 

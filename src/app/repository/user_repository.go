@@ -3,9 +3,9 @@ package repository
 import (
 	"context"
 
-	"gitlab.com/parknparcel/phoenix/src/app/entity/models"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/repo"
-	"gitlab.com/parknparcel/phoenix/src/app/repository/contract"
+	"github.com/oktopriima/phoenix/src/app/entity/models"
+	"github.com/oktopriima/phoenix/src/app/modules/base/repo"
+	"github.com/oktopriima/phoenix/src/app/repository/contract"
 	"gorm.io/gorm"
 )
 

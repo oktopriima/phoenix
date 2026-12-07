@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/apperror"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/repo"
-	"gitlab.com/parknparcel/phoenix/src/app/repository/contract"
-	"gitlab.com/parknparcel/phoenix/src/app/usecase/user/dto"
+	"github.com/oktopriima/phoenix/src/app/modules/base/apperror"
+	"github.com/oktopriima/phoenix/src/app/modules/base/repo"
+	"github.com/oktopriima/phoenix/src/app/repository/contract"
+	"github.com/oktopriima/phoenix/src/app/usecase/user/dto"
 )
 
 type Usecase interface {

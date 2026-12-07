@@ -1,4 +1,4 @@
-module gitlab.com/parknparcel/phoenix
+module github.com/oktopriima/phoenix
 
 go 1.26.0
 

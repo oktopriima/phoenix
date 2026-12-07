@@ -3,7 +3,7 @@ package contract
 import (
 	"context"
 
-	"gitlab.com/parknparcel/phoenix/src/app/entity/models"
+	"github.com/oktopriima/phoenix/src/app/entity/models"
 )
 
 // UserContract returns repo.ErrNotFound when no user matches.

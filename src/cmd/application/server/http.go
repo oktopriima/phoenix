@@ -11,8 +11,8 @@ import (
 
 	"github.com/go-playground/validator/v10"
 	"github.com/labstack/echo/v4"
-	"gitlab.com/parknparcel/phoenix/pkg/config"
-	"gitlab.com/parknparcel/phoenix/src/app/modules/base/response"
+	"github.com/oktopriima/phoenix/pkg/config"
+	"github.com/oktopriima/phoenix/src/app/modules/base/response"
 )
 
 const shutdownTimeout = 10 * time.Second

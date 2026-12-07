@@ -3,8 +3,8 @@ package bootstrap
 import (
 	"errors"
 
+	"github.com/oktopriima/phoenix/pkg/config"
 	"github.com/oktopriima/thor/jwt"
-	"gitlab.com/parknparcel/phoenix/pkg/config"
 	"go.uber.org/dig"
 )
 

@@ -4,9 +4,9 @@ import (
 	"context"
 	"time"
 
+	"github.com/oktopriima/phoenix/pkg/config"
+	"github.com/oktopriima/phoenix/pkg/health"
 	"github.com/redis/go-redis/v9"
-	"gitlab.com/parknparcel/phoenix/pkg/config"
-	"gitlab.com/parknparcel/phoenix/pkg/health"
 	"go.uber.org/dig"
 	"gorm.io/gorm"
 )
