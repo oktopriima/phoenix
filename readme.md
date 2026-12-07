@@ -1,0 +1,230 @@
+# PHOENIX
+
+## Why "Phoenix"?
+In Marvel Comics, the Phoenix Force is a cosmic entity of rebirth: whatever it touches rises again from
+its own ashes. This repository works the same way. It's the HTTP-only core of
+[Abyss](https://gitlab.com/parknparcel/abyss), and every new API project starts as a copy of it.
+
+## What is this?
+A boilerplate for Go HTTP API services at Park N Parcel. It has the same layout and conventions as Abyss,
+without the Pub/Sub consumer, the queue worker, MongoDB and the SingPost / J&T integrations.
+
+Included:
+
+- **HTTP server** on [Echo](https://echo.labstack.com/), with graceful shutdown on SIGTERM
+- **MySQL or Postgres** through [GORM](https://gorm.io/). The service never migrates the schema; it
+  reads and writes tables that already exist
+- **Redis** (optional), as a `*redis.Client` you can inject wherever you need it
+- **JWT authentication** with [`oktopriima/thor`](https://github.com/oktopriima/thor): a login endpoint
+  and an `Auth` middleware
+- **Health endpoints** for Kubernetes: `/health` (readiness) and `/health/live` (liveness)
+- **One JSON shape** for every response and error, including validation errors, unknown routes and panics
+- **Request IDs** and a JSON access log (bodies are never logged), plus daily-rotating log files
+- **Dependency injection** with [uber-go/dig](https://github.com/uber-go/dig)
+- An **example feature** (`auth` + `user`) that goes through every layer, with tests
+- Dockerfile and GitLab CI that build the image and roll it out to GKE
+
+## Requirements
+
+- Go 1.26+
+- MySQL or Postgres
+- Redis (optional)
+
+## Project structure
+
+```
+.
+├── docs/                         # notes; example-users-table.sql for the example endpoints
+├── example.env                   # configuration template, copy to .env
+├── pkg/                          # reusable, app-agnostic packages
+│   ├── cache/                    # optional redis client
+│   ├── config/                   # loads .env + environment variables into AppConfig
+│   ├── database/                 # MySQL / Postgres through GORM, connection pool, SQL log
+│   ├── health/                   # readiness / liveness checks
+│   ├── httpclient/               # outbound HTTP client with a timeout
+│   └── logger/                   # daily-rotating log files
+├── src/
+│   ├── app/
+│   │   ├── domain/http/          # HTTP handlers: bind + validate request -> call usecase -> respond
+│   │   ├── entity/models/        # GORM models (one per table)
+│   │   ├── helper/               # small helpers (bearer header, bcrypt)
+│   │   ├── modules/
+│   │   │   ├── base/apperror/    # errors that carry their HTTP status
+│   │   │   ├── base/repo/        # base repository (ctx-bound DB, ErrNotFound)
+│   │   │   ├── base/response/    # JSON response helpers
+│   │   │   └── middleware/       # Auth (JWT)
+│   │   ├── repository/           # data access, one per model (contract in repository/contract/)
+│   │   └── usecase/              # business logic (request/response types in usecase/<name>/dto/)
+│   └── cmd/
+│       ├── application/          # main entry point
+│       │   ├── router/           # global middleware, health and API routes (http.go), handlers (domain.go)
+│       │   └── server/           # Echo instance, validator, error handler, graceful shutdown
+│       └── bootstrap/            # DI container: config, database, health, JWT, repositories, usecases, handlers
+└── vendor/                       # vendored dependencies (gitignored)
+```
+
+A request flows: **`router/http.go` → `domain/http` handler → `usecase` → `repository` → database**.
+
+| Layer | Knows about | Does not know about |
+| --- | --- | --- |
+| Handler | Echo, the usecase interface, `response` | GORM, SQL |
+| Usecase | repository contracts, `apperror`, DTOs | Echo, HTTP status codes (except through `apperror`) |
+| Repository | GORM, models | HTTP, business rules |
+
+## Configuration
+
+```sh
+cp example.env .env
+```
+
+- The config is read from `$CONFIG_PATH/.env`, or `$CONFIG_PATH/.env.<OS_ENV>` when `OS_ENV` is set.
+  `CONFIG_PATH` defaults to the current directory, and a missing file is fine.
+- Environment variables that are already set take precedence over the file, so in Kubernetes you can
+  skip the file entirely.
+- Variable names are the config path in upper case joined by `_`, e.g. `jwt.duration` → `JWT_DURATION`.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `APP_NAME` | `phoenix` | shown in the startup log |
+| `APP_PORT` | `8000` | HTTP port |
+| `APP_ENV` | `local` | `production`, `staging` or `local` |
+| `HTTP_CORS_ORIGINS` | *(all)* | comma-separated allowed origins |
+| `HTTP_BODY_LIMIT` | `2M` | maximum request body size |
+| `DATABASE_SERVER` | `mysql` | `mysql` or `postgres` |
+| `DATABASE_MAX_OPEN_CONNS` / `_MAX_IDLE_CONNS` | `25` / `10` | connection pool per pod. Keep `pods × MAX_OPEN_CONNS` below the database's connection limit |
+| `DATABASE_CONN_MAX_LIFETIME` | `300` | seconds before a pooled connection is recycled |
+| `MYSQL_*` / `POSTGRES_*` | | `HOST`, `PORT`, `DATABASE`, `USER`, `PASSWORD` (+ `POSTGRES_SSLMODE`) |
+| `REDIS_ADDRESS` | *(empty)* | `host:port`; empty runs without Redis |
+| `REDIS_PASSWORD`, `REDIS_DATABASE`, `REDIS_POOL_SIZE` | `""`, `0`, `10` | |
+| `JWT_KEY` | **required** | signing key; the service refuses to start without it |
+| `JWT_ISSUER`, `JWT_AUDIENCE` | | checked on every token |
+| `JWT_DURATION` | `3600` | access token lifetime in seconds |
+| `LOG_DIRECTORY` | `log` | folder for the daily log files |
+| `LOG_FILE`, `LOG_HTTP`, `LOG_SQL` | `app.log`, `http.log`, `sql.log` | base names of the app, access and SQL logs |
+| `LOG_SQL_QUERIES` | `false` | `true` logs every SQL statement; otherwise only slow queries (>200ms) and errors |
+
+## Usage
+
+```sh
+go run ./src/cmd/application
+```
+
+The service connects to the database at startup and exits with code 1 if it can't, or if `JWT_KEY` is
+empty. It stops on `Ctrl+C` or SIGTERM: `/health` starts failing, in-flight requests get up to 10 seconds
+to finish, then the database pool is closed.
+
+### Endpoints
+
+| Method | Path | Auth | Description |
+| --- | --- | --- | --- |
+| GET | `/health` | | readiness: the database (and Redis, if configured) answer a ping within 2s |
+| GET | `/health/live` | | liveness: the process answers; no dependency is called |
+| POST | `/api/v1/auth/login` | | example: `{"email","password"}` → access + refresh token |
+| GET | `/api/v1/users/me` | Bearer | example: the logged-in user |
+
+To try the examples locally, create the table and user in `docs/example-users-table.sql` on a **local**
+database (password `secret`):
+
+```sh
+curl -s localhost:8000/api/v1/auth/login -d '{"email":"local@example.com","password":"secret"}' \
+     -H 'Content-Type: application/json'
+curl -s localhost:8000/api/v1/users/me -H "Authorization: Bearer <access_token>"
+```
+
+### Responses
+
+```json
+{"code": 200, "message": "OK", "data": {...}}
+{"code": 200, "message": "OK", "data": [...], "page": 1, "size": 20, "total": 134}
+{"code": 422, "message": "validation failed", "errors": {"email": "required"}}
+{"code": 401, "message": "invalid email or password"}
+{"code": 500, "message": "internal server error"}
+```
+
+A usecase decides the status by returning an `apperror` (`apperror.NotFound("user not found")`). Any
+other error becomes a 500, and its details are only written to the log, together with the request ID
+(`X-Request-Id` response header).
+
+## Starting a new project from Phoenix
+
+1. Copy the repository without its history:
+
+   ```sh
+   cp -R phoenix my-service && cd my-service && rm -rf .git log vendor && git init
+   ```
+
+2. Rename the Go module and the image:
+
+   ```sh
+   grep -rl 'gitlab.com/parknparcel/phoenix' --include='*.go' --include=go.mod . \
+     | xargs sed -i '' 's#gitlab.com/parknparcel/phoenix#gitlab.com/parknparcel/my-service#g'
+   sed -i '' 's/phoenix/my-service/g' Dockerfile .gitlab-ci.yml example.env
+   ```
+
+   (On Linux, use `sed -i` without `''`.)
+
+3. Replace the example: point `models.User` at your table, or delete the `auth` / `user` packages and
+   their lines in `src/cmd/bootstrap/` and `router/`.
+4. Update this readme: name, purpose, endpoints and configuration.
+
+## Adding an endpoint
+
+Say you add `GET /api/v1/parcels/:id`.
+
+1. **Model** in `src/app/entity/models/parcel.go`, with `TableName()` returning the existing table.
+2. **Repository**: add the interface in `src/app/repository/contract/parcel_contract.go` and the
+   implementation in `src/app/repository/parcel_repository.go`. Embed `repo.Base`, use `r.DB(ctx)` and
+   return `repo.Translate(err)`.
+3. **Usecase** in `src/app/usecase/parcel/` with its `dto/`. Return `apperror.NotFound(...)` and similar
+   for outcomes the client should see, and a wrapped error (`fmt.Errorf("...: %w", err)`) for failures.
+4. **Handler** in `src/app/domain/http/parcel/handler.go`: bind, `c.Validate`, call the usecase, then
+   `response.Success` or `response.Error`.
+5. **Register** the constructors in `src/cmd/bootstrap/repository.go`, `usecase.go` and `domain.go`, add a
+   `Parcel parcel.Handler` field to `RegisteredDomain` in `src/cmd/application/router/domain.go`, and add
+   the route in `router/http.go`:
+
+   ```go
+   v1.GET("/parcels/:id", d.Parcel.Show, requireAuth)
+   ```
+
+   Pass `requireAuth` to each protected route. **Don't** use `v1.Group("", requireAuth)` or `v1.Use(...)`:
+   Echo then answers unknown URLs with 401 instead of 404.
+
+6. **Test** the usecase with a fake repository, and the route in `router/http_test.go`.
+
+`TestEveryDependencyIsRegistered` (`src/cmd/bootstrap`) fails if you forget a constructor, so a
+missing registration is caught by `go test` instead of at startup in Kubernetes.
+
+## Deploying to Kubernetes
+
+Probes:
+
+```yaml
+livenessProbe:
+  httpGet: { path: /health/live, port: 8000 }
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+readinessProbe:
+  httpGet: { path: /health, port: 8000 }
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 2
+```
+
+Use `/health/live` for liveness. If liveness also pinged the database, every pod would restart during a
+database outage, and restarting doesn't help.
+
+The GitLab pipeline (`.gitlab-ci.yml`) builds the image on `master` and `production`, pushes it to
+`asia.gcr.io/pnp-staging-api/phoenix`, and runs `kubectl set image deployment/phoenix` in `staging`
+(and, by a manual job, in `prod`). Create the Deployment, Service and probes in `kube-config` first.
+
+## Development
+
+```sh
+go test -race ./...
+go vet ./...
+gofmt -l .
+```
+
+The tests need no database or Redis. See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.

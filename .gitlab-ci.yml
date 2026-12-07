@@ -1,0 +1,65 @@
+image: docker:20.10.16
+variables:
+  DOCKER_DRIVER: overlay2
+  GCP_PROJECT_ID: pnp-staging-api
+  IMAGE_NAME: phoenix
+
+services:
+  - name: docker:20.10.16-dind
+    alias: docker
+    command: [ "--tls=false" ]
+
+before_script:
+  - echo $GCLOUD_SERVICE_KEY | base64 -d > ${HOME}/gcloud-service-key.json
+
+stages:
+  - publish
+  - update
+
+publish-image:
+  stage: publish
+  script:
+    - echo $DOCKER_HOST
+    - docker info
+    - apk add --update make ca-certificates openssl
+    - update-ca-certificates
+    - cat ${HOME}/gcloud-service-key.json | docker login -u _json_key --password-stdin https://asia.gcr.io
+    - echo $PWD
+    - ls -al
+    - docker build --pull -t "$IMAGE_NAME" .
+    - docker tag $IMAGE_NAME asia.gcr.io/$GCP_PROJECT_ID/$IMAGE_NAME:$CI_COMMIT_REF_NAME
+    - docker tag $IMAGE_NAME asia.gcr.io/$GCP_PROJECT_ID/$IMAGE_NAME:$(echo $CI_COMMIT_SHA | cut -c1-8)
+    - docker images
+    - docker push asia.gcr.io/$GCP_PROJECT_ID/$IMAGE_NAME:$CI_COMMIT_REF_NAME
+    - docker push asia.gcr.io/$GCP_PROJECT_ID/$IMAGE_NAME:$(echo $CI_COMMIT_SHA | cut -c1-8)
+  only:
+    - master
+    - production
+
+rolling-update:
+  image: google/cloud-sdk:alpine
+  stage: update
+  script:
+    # Write our GCP service account private key into a file
+    - gcloud components install kubectl
+    - gcloud auth activate-service-account --key-file ${HOME}/gcloud-service-key.json
+    - gcloud container clusters get-credentials pnp-cluster --zone asia-east1-b --project "$GCP_PROJECT_ID"
+    - kubectl set image deployment/phoenix phoenix="asia.gcr.io/$GCP_PROJECT_ID/$IMAGE_NAME:$(echo $CI_COMMIT_SHA | cut -c1-8)" --namespace staging
+    - kubectl rollout status deployment/phoenix --namespace staging
+  only:
+    - master
+    - production
+
+rolling-update-production:
+  image: google/cloud-sdk:alpine
+  stage: update
+  script:
+    # Write our GCP service account private key into a file
+    - gcloud components install kubectl
+    - gcloud auth activate-service-account --key-file ${HOME}/gcloud-service-key.json
+    - gcloud container clusters get-credentials pnp-cluster --zone asia-east1-b --project "$GCP_PROJECT_ID"
+    - kubectl set image deployment/phoenix phoenix="asia.gcr.io/$GCP_PROJECT_ID/$IMAGE_NAME:$(echo $CI_COMMIT_SHA | cut -c1-8)" --namespace prod
+    - kubectl rollout status deployment/phoenix --namespace prod
+  only:
+    - production
+  when: manual
