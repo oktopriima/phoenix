@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"go/format"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -133,5 +134,19 @@ func rename(rel string, content []byte, p project) []byte {
 	})
 	s = strings.ReplaceAll(s, modulePlaceholder, p.Module)
 
+	if strings.HasSuffix(rel, ".go") {
+		return gofmt([]byte(s))
+	}
 	return []byte(s)
+}
+
+// gofmt formats a Go file the way gofmt does. Renaming the module can put an import out
+// of order (gitlab.com/... sorts before github.com/redis/...), which gofmt reports.
+// A file that does not parse is returned as it is; go build will point at it.
+func gofmt(src []byte) []byte {
+	formatted, err := format.Source(src)
+	if err != nil {
+		return src
+	}
+	return formatted
 }

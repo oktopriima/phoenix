@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"go/format"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -100,6 +101,46 @@ func TestNameContainingPhoenixIsNotReplacedTwice(t *testing.T) {
 	want := "phoenix-api PHOENIX-API phoenix-api example.com/phoenix-api/pkg"
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestRenameSortsImports(t *testing.T) {
+	src := "package x\n\nimport (\n\t\"github.com/oktopriima/phoenix/pkg/config\"\n\t\"github.com/redis/go-redis/v9\"\n)\n"
+	got := string(rename("x.go", []byte(src), project{Name: "driver-api", Module: "gitlab.com/parknparcel/driver-api"}))
+	want := "package x\n\nimport (\n\t\"github.com/redis/go-redis/v9\"\n\t\"gitlab.com/parknparcel/driver-api/pkg/config\"\n)\n"
+	if got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestRenameKeepsGoThatDoesNotParse(t *testing.T) {
+	src := "package x\n\nfunc {\n"
+	if got := string(rename("x.go", []byte(src), project{Name: "a-api", Module: "a-api"})); got != src {
+		t.Fatalf("got %q", got)
+	}
+}
+
+// TestGeneratedProjectIsGofmtClean uses a gitlab.com module, which sorts differently from the
+// template's github.com module, so every moved import must be put back in order.
+func TestGeneratedProjectIsGofmtClean(t *testing.T) {
+	dir := createFromRepo(t, "driver-api", "--module", "gitlab.com/parknparcel/driver-api")
+
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
+			return err
+		}
+		src := read(t, path)
+		formatted, err := format.Source([]byte(src))
+		if err != nil {
+			return err
+		}
+		if string(formatted) != src {
+			t.Errorf("%s is not gofmt-formatted", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

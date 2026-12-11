@@ -17,6 +17,7 @@ func build(database func(*dig.Container) *dig.Container) *dig.Container {
 	c = database(c)
 	c = NewHealth(c)
 	c = NewJWT(c)
+	c = NewEncryption(c)
 	c = NewRepository(c)
 	c = NewUsecase(c)
 	c = NewDomain(c)

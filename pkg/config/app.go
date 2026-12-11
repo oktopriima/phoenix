@@ -60,6 +60,11 @@ type AppConfig struct {
 		Audience string `mapstructure:"audience"`
 		Duration int64  `mapstructure:"duration"` // seconds
 	} `mapstructure:"jwt"`
+	Encryption struct {
+		// Key encrypts and decrypts values with pkg/encryption. Every service that reads the
+		// same values must use the same key. Optional: only needed when something uses it.
+		Key string `mapstructure:"key"`
+	} `mapstructure:"encryption"`
 	Log struct {
 		Directory string `mapstructure:"directory"`
 		File      string `mapstructure:"file"`

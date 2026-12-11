@@ -67,6 +67,8 @@ and end HTML comments; the CLI deletes them from new projects.
 - **Redis** (optional), as a `*redis.Client` you can inject wherever you need it
 - **JWT authentication** with [`oktopriima/thor`](https://github.com/oktopriima/thor): a login endpoint
   and an `Auth` middleware
+- **Encryption** (`pkg/encryption`): encrypt a string in one service and decrypt it in another that has
+  the same `ENCRYPTION_KEY`
 - **Health endpoints** for Kubernetes: `/health` (readiness) and `/health/live` (liveness)
 - **One JSON shape** for every response and error, including validation errors, unknown routes and panics
 - **Request IDs** and a JSON access log (bodies are never logged), plus daily-rotating log files
@@ -90,6 +92,7 @@ and end HTML comments; the CLI deletes them from new projects.
 │   ├── cache/                    # optional redis client
 │   ├── config/                   # loads .env + environment variables into AppConfig
 │   ├── database/                 # MySQL / Postgres through GORM, connection pool, SQL log
+│   ├── encryption/               # encrypt/decrypt strings with ENCRYPTION_KEY, readable by other services
 │   ├── health/                   # readiness / liveness checks
 │   ├── httpclient/               # outbound HTTP client with a timeout
 │   └── logger/                   # daily-rotating log files
@@ -109,7 +112,7 @@ and end HTML comments; the CLI deletes them from new projects.
 │       ├── application/          # main entry point
 │       │   ├── router/           # global middleware, health and API routes (http.go), handlers (domain.go)
 │       │   └── server/           # Echo instance, validator, error handler, graceful shutdown
-│       └── bootstrap/            # DI container: config, database, health, JWT, repositories, usecases, handlers
+│       └── bootstrap/            # DI container: config, database, health, JWT, encryption, repositories, usecases, handlers
 └── vendor/                       # vendored dependencies (gitignored)
 ```
 
@@ -149,6 +152,7 @@ cp example.env .env
 | `JWT_KEY` | **required** | signing key; the service refuses to start without it |
 | `JWT_ISSUER`, `JWT_AUDIENCE` | | checked on every token |
 | `JWT_DURATION` | `3600` | access token lifetime in seconds |
+| `ENCRYPTION_KEY` | *(empty)* | key for `pkg/encryption`, at least 32 characters; required only when something uses encryption |
 | `LOG_DIRECTORY` | `log` | folder for the daily log files |
 | `LOG_FILE`, `LOG_HTTP`, `LOG_SQL` | `app.log`, `http.log`, `sql.log` | base names of the app, access and SQL logs |
 | `LOG_SQL_QUERIES` | `false` | `true` logs every SQL statement; otherwise only slow queries (>200ms) and errors |
@@ -222,6 +226,47 @@ Say you add `GET /api/v1/parcels/:id`.
 
 `TestEveryDependencyIsRegistered` (`src/cmd/bootstrap`) fails if you forget a constructor, so a
 missing registration is caught by `go test` instead of at startup in Kubernetes.
+
+## Encryption
+
+`pkg/encryption` encrypts a string (a token, an id, personal data) so that any service with the same
+`ENCRYPTION_KEY` can decrypt it, including services created from another version of this template.
+
+```go
+func NewParcelUsecase(enc *encryption.Encryptor) ParcelUsecase { ... }
+
+value, err := enc.Encrypt("+6591234567") // "ATL73Z37hxDgY7SZ4tJ_vnKsv0h9TCA-..."
+phone, err := enc.Decrypt(value)          // "+6591234567", or encryption.ErrInvalidValue
+```
+
+- Generate the key once with `openssl rand -hex 32` and put the **same** value in every service that
+  must read the data. Store it as a Kubernetes secret, not in the repository.
+- **Never change the key** once data is stored with it: values encrypted with the old key can no longer
+  be decrypted.
+- `ENCRYPTION_KEY` is only required in services that inject `*encryption.Encryptor`; the service then
+  refuses to start without it.
+- The same text encrypts to a different value every time, so you cannot `WHERE column = ?` on an
+  encrypted column.
+- The value is URL-safe base64 and `ceil((len + 29) × 4 / 3)` characters long, e.g. 59 characters for
+  15 bytes. Size the column for it.
+- `Decrypt` returns `encryption.ErrInvalidValue` when the value was encrypted with another key or changed.
+
+The format, for services in other languages:
+
+```
+key   = HKDF-SHA256(ENCRYPTION_KEY, salt = none, info = "pkg/encryption:aes-256-gcm:v1", 32 bytes)
+value = base64url without padding ( 0x01 | 12-byte nonce | AES-256-GCM ciphertext | 16-byte tag )
+        the 0x01 version byte is the GCM additional data
+```
+
+PHP 7.4, for example:
+
+```php
+$key = hash_hkdf('sha256', getenv('ENCRYPTION_KEY'), 32, 'pkg/encryption:aes-256-gcm:v1');
+$raw = base64_decode(strtr($value, '-_', '+/'));
+$plaintext = openssl_decrypt(substr($raw, 13, -16), 'aes-256-gcm', $key, OPENSSL_RAW_DATA,
+    substr($raw, 1, 12), substr($raw, -16), $raw[0]); // false when the value is invalid
+```
 
 ## Deploying to Kubernetes
 
