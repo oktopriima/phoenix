@@ -21,6 +21,7 @@ const usage = `Phoenix creates Go HTTP API projects from the Phoenix boilerplate
 
 Usage:
   phoenix create <name> [flags]   create a new project in ./<name>
+  phoenix generate key [flags]    fill JWT_KEY and ENCRYPTION_KEY in .env with random values
   phoenix version                 print the CLI version and the template it uses
   phoenix help                    show this help
 
@@ -31,9 +32,16 @@ Flags for create:
   --template <path>   use a local copy of the template instead of downloading it
   --no-git            don't run "git init" in the new project
 
+Flags for generate key (run it in the project folder):
+  --env <path>        env file to fill in (default: .env, created from example.env if missing)
+  --example <path>    template for a new env file (default: example.env)
+  --force             also replace keys that already have a value (breaks existing tokens and encrypted data)
+  --show              only print new keys, e.g. for a Kubernetes secret; no file is written
+
 Examples:
   phoenix create driver-api
   phoenix create driver-api --module gitlab.com/parknparcel/driver-api
+  phoenix generate key
 `
 
 func main() {
@@ -55,6 +63,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	switch args[0] {
 	case "create", "new":
 		return create(ctx, args[1:], stdout, stderr)
+	case "generate":
+		return generateCommand(args[1:], stdout, stderr)
 	case "version", "--version", "-v":
 		fmt.Fprintf(stdout, "phoenix %s (template ref %s)\n", cliVersion(), defaultRef())
 		return nil
@@ -206,7 +216,7 @@ Created %s in %s
 
 Next steps:
   cd %s
-  cp example.env .env        # set MYSQL_* and JWT_KEY=$(openssl rand -hex 32)
+  phoenix generate key       # creates .env with random JWT_KEY and ENCRYPTION_KEY; then set MYSQL_*
   go test ./...
   go run ./src/cmd/application
 `, opts.name, dir, opts.dir)

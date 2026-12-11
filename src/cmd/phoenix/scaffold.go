@@ -33,6 +33,12 @@ var (
 // so a name that contains "phoenix" (e.g. phoenix-api) is not replaced twice.
 const modulePlaceholder = "\x00PHOENIX_MODULE\x00"
 
+// cliCommand is how docs in a new project call the CLI. It must keep its name.
+const (
+	cliCommand            = "phoenix generate key"
+	cliCommandPlaceholder = "\x00PHOENIX_CLI\x00"
+)
+
 func validateName(name string) error {
 	if !validName.MatchString(name) {
 		return fmt.Errorf("invalid project name %q: use 2-50 lowercase letters, digits and dashes, starting with a letter (it becomes the Docker image and Kubernetes deployment name)", name)
@@ -126,6 +132,7 @@ func rename(rel string, content []byte, p project) []byte {
 	}
 
 	s = strings.ReplaceAll(s, templateModule, modulePlaceholder)
+	s = strings.ReplaceAll(s, cliCommand, cliCommandPlaceholder)
 	s = templateWord.ReplaceAllStringFunc(s, func(word string) string {
 		if word == strings.ToUpper(templateName) {
 			return strings.ToUpper(p.Name)
@@ -133,6 +140,7 @@ func rename(rel string, content []byte, p project) []byte {
 		return p.Name
 	})
 	s = strings.ReplaceAll(s, modulePlaceholder, p.Module)
+	s = strings.ReplaceAll(s, cliCommandPlaceholder, cliCommand)
 
 	if strings.HasSuffix(rel, ".go") {
 		return gofmt([]byte(s))

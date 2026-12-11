@@ -66,11 +66,13 @@ func TestCreateRenamesTheProject(t *testing.T) {
 	}
 
 	// nothing of the template's identity is left, apart from the thor library it depends on
+	// and the CLI command the docs tell you to run
 	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || d.Name() == "go.sum" {
 			return err
 		}
-		if s := strings.ToLower(read(t, path)); strings.Contains(s, "phoenix") {
+		s := strings.ToLower(strings.ReplaceAll(read(t, path), cliCommand, ""))
+		if strings.Contains(s, "phoenix") {
 			t.Errorf("%s still mentions phoenix", path)
 		}
 		return nil

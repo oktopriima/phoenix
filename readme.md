@@ -45,6 +45,14 @@ The CLI downloads this repository at the version matching the CLI and writes `./
 Project names are 2-50 lowercase letters, digits and dashes, because they become the Docker image and
 Kubernetes deployment name.
 
+### Generating keys
+
+Inside a project, `phoenix generate key` fills `JWT_KEY` and `ENCRYPTION_KEY` in `.env` with 64 random
+hex characters, creating `.env` from `example.env` when it does not exist. It works in any project with
+those variables, not only in new ones. See [Configuration](#configuration) for the flags.
+
+To add another key, append it to `generatedKeys` in `src/cmd/phoenix/genkey.go`.
+
 ### Releasing a template version
 
 Tag the commit and push the tag. `go install ...@v0.2.0` then installs that CLI, which downloads the
@@ -127,8 +135,19 @@ A request flows: **`router/http.go` → `domain/http` handler → `usecase` → 
 ## Configuration
 
 ```sh
-cp example.env .env
+phoenix generate key   # creates .env from example.env with a random JWT_KEY and ENCRYPTION_KEY
 ```
+
+Then set `MYSQL_*` (or `POSTGRES_*`) in `.env`. Without the CLI, `cp example.env .env` and fill both keys
+with `openssl rand -hex 32`.
+
+- `phoenix generate key` only fills keys that are empty or missing, so running it again is safe.
+  `--force` replaces keys that are set too: tokens signed with the old `JWT_KEY` stop working, and data
+  encrypted with the old `ENCRYPTION_KEY` can no longer be decrypted.
+- `phoenix generate key --show` prints new keys without writing a file, e.g. for a Kubernetes secret.
+  `--env .env.staging` fills another file.
+- A service that must decrypt data from another service needs **that service's** `ENCRYPTION_KEY`:
+  copy it instead of generating a new one.
 
 - The config is read from `$CONFIG_PATH/.env`, or `$CONFIG_PATH/.env.<OS_ENV>` when `OS_ENV` is set.
   `CONFIG_PATH` defaults to the current directory, and a missing file is fine.
