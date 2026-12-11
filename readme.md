@@ -21,6 +21,7 @@ go install github.com/oktopriima/phoenix/src/cmd/phoenix@latest
 ```
 
 `go install` puts the binary in `$(go env GOPATH)/bin`, so add that folder to your `PATH`.
+After that, `phoenix update` installs the latest version for you (see [Updating the CLI](#updating-the-cli)).
 Then create a project:
 
 ```sh
@@ -44,6 +45,46 @@ The CLI downloads this repository at the version matching the CLI and writes `./
 
 Project names are 2-50 lowercase letters, digits and dashes, because they become the Docker image and
 Kubernetes deployment name.
+
+### Updating the CLI
+
+```sh
+phoenix update            # install the latest tagged version
+phoenix update --check    # only tell me whether there is one
+```
+
+It runs `go install` for you, so it needs `go` in your `PATH` (and the CLI must be v0.1.2 or newer: older
+ones don't have `update`). Because the CLI downloads the template at its own version, updating it also
+updates what `phoenix create` writes. Existing projects are not changed.
+
+- It never installs an older version than the one you have. Right after a new tag, the Go module proxy
+  can still report the previous one for a few minutes; `phoenix update --direct` asks GitHub instead.
+- `--version v0.1.1` installs that exact version, older or newer.
+- If you use gvm or several Go versions, `go install` writes to the current Go's `bin` folder. The CLI
+  tells you when that is not where the `phoenix` you ran lives.
+
+### Adding new packages to an existing project
+
+When the template gets a new package in `pkg/`, a project created earlier can take it without
+re-creating anything. In the project folder:
+
+```sh
+phoenix pkg                       # add every pkg/ folder the project does not have yet
+phoenix pkg encryption            # only pkg/encryption (several names are fine)
+phoenix pkg --dry-run             # only show what would change
+phoenix pkg encryption --force    # overwrite pkg/encryption with the template's version
+phoenix pkg --force               # overwrite every package that differs
+```
+
+- The module path and the project name are replaced as `phoenix create` does, and Go files are gofmt'ed.
+- Packages the project already has are **not touched** unless you pass `--force`; the output lists the
+  files that differ. Differences in formatting only (e.g. import order) count as up to date.
+- `--force` overwrites the template's files. Files the template does not have are kept, and listed.
+  Packages you usually change, such as `pkg/config`, lose those changes: use `--dry-run` and git first.
+- A package that imports another `pkg/` folder the project lacks brings that folder along.
+- The template is the one matching the CLI (`phoenix update` first for the newest), or `--ref master`.
+- Afterwards run `go mod tidy && go build ./...`. Wiring outside `pkg/` (config fields,
+  `src/cmd/bootstrap`) is not copied: see the package's section in this readme.
 
 ### Generating keys
 

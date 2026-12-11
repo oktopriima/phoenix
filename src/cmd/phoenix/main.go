@@ -22,6 +22,8 @@ const usage = `Phoenix creates Go HTTP API projects from the Phoenix boilerplate
 Usage:
   phoenix create <name> [flags]   create a new project in ./<name>
   phoenix generate key [flags]    fill JWT_KEY and ENCRYPTION_KEY in .env with random values
+  phoenix pkg [name...] [flags]   copy new pkg/ packages from the template into this project
+  phoenix update [flags]          install the latest phoenix CLI (and so the latest template)
   phoenix version                 print the CLI version and the template it uses
   phoenix help                    show this help
 
@@ -38,10 +40,27 @@ Flags for generate key (run it in the project folder):
   --force             also replace keys that already have a value (breaks existing tokens and encrypted data)
   --show              only print new keys, e.g. for a Kubernetes secret; no file is written
 
+Flags for pkg (run it in the project folder):
+  [name...]           only these folders of pkg/, e.g. "phoenix pkg encryption" (default: all)
+  --force             also overwrite packages that differ from the template; files the template
+                      does not have are kept
+  --dry-run           only show what would change
+  --ref <ref>         template branch, tag or commit (default: %[1]s)
+  --template <path>   use a local copy of the template instead of downloading it
+  --dir <path>        project folder (default: .)
+
+Flags for update:
+  --check             only report whether a newer version exists
+  --version <v>       install this version instead of the latest, e.g. v0.1.1
+  --direct            ask GitHub instead of the Go module proxy, which can lag a few minutes behind a new tag
+
 Examples:
   phoenix create driver-api
   phoenix create driver-api --module gitlab.com/parknparcel/driver-api
   phoenix generate key
+  phoenix pkg                     # add packages this project does not have yet
+  phoenix pkg encryption --force  # bring pkg/encryption up to date
+  phoenix update
 `
 
 func main() {
@@ -65,6 +84,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return create(ctx, args[1:], stdout, stderr)
 	case "generate":
 		return generateCommand(args[1:], stdout, stderr)
+	case "pkg":
+		return pkgCommand(ctx, args[1:], stdout, stderr)
+	case "update", "upgrade", "self-update":
+		return update(ctx, args[1:], stdout, stderr)
 	case "version", "--version", "-v":
 		fmt.Fprintf(stdout, "phoenix %s (template ref %s)\n", cliVersion(), defaultRef())
 		return nil
@@ -107,24 +130,11 @@ func create(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 		return err
 	}
 
-	src := opts.template
-	if src == "" {
-		if opts.ref == "" {
-			opts.ref = defaultRef()
-		}
-		fmt.Fprintf(stdout, "Downloading template %s@%s...\n", templateRepo, opts.ref)
-
-		tmp, err := os.MkdirTemp("", "phoenix-template-*")
-		if err != nil {
-			return err
-		}
-		defer os.RemoveAll(tmp)
-
-		if err := download(ctx, archiveURL(opts.ref), tmp); err != nil {
-			return err
-		}
-		src = tmp
+	src, cleanup, err := fetchTemplate(ctx, opts.ref, opts.template, stdout)
+	if err != nil {
+		return err
 	}
+	defer cleanup()
 
 	fmt.Fprintf(stdout, "Creating %s (module %s) in %s...\n", opts.name, opts.module, opts.dir)
 	if err := generate(src, opts.dir, project{Name: opts.name, Module: opts.module}); err != nil {
