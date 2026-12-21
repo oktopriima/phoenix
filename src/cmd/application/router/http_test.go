@@ -12,6 +12,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/oktopriima/phoenix/pkg/config"
+	"github.com/oktopriima/phoenix/pkg/encryption"
 	"github.com/oktopriima/phoenix/pkg/health"
 	authHandler "github.com/oktopriima/phoenix/src/app/domain/http/auth"
 	userHandler "github.com/oktopriima/phoenix/src/app/domain/http/user"
@@ -51,6 +52,17 @@ func (f *fakeUsers) FindByEmail(_ context.Context, email string) (*models.User, 
 	return nil, repo.ErrNotFound
 }
 
+var testSignatureKey = strings.Repeat("k", jwt.MinSignatureKeyLength)
+
+func newToken(t *testing.T, key, audience string, opts ...jwt.Option) jwt.AccessToken {
+	t.Helper()
+	token, err := jwt.NewAccessToken(jwt.Request{SignatureKey: key, Issuer: "phoenix", Audience: audience}, opts...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
 type testServer struct {
 	e     *echo.Echo
 	users *fakeUsers
@@ -66,16 +78,25 @@ func newTestServer(t *testing.T) *testServer {
 	cfg.HTTP.BodyLimit = "1M"
 
 	users := &fakeUsers{users: map[int64]*models.User{
-		7: {ID: 7, Name: "Jane", Email: "jane@example.com", Password: helper.GeneratePassword("s3cret")},
+		7: {
+			ID:       7,
+			Name:     "Jane Doe",
+			Email:    "jane@example.com",
+			Password: helper.GeneratePassword("s3cret"),
+		},
 	}}
-	token := jwt.NewAccessToken(jwt.Request{SignatureKey: "test-signature-key", Issuer: "phoenix"}, 60)
+	token := newToken(t, testSignatureKey, "phoenix")
+	enc, err := encryption.New(strings.Repeat("e", encryption.MinKeyLength))
+	if err != nil {
+		t.Fatal(err)
+	}
 	domain := RegisteredDomain{
-		Auth: authHandler.NewHandler(auth.NewUsecase(users, token)),
+		Auth: authHandler.NewHandler(auth.NewUsecase(users, token, enc)),
 		User: userHandler.NewHandler(user.NewUsecase(users)),
 	}
 
 	e := server.NewEcho()
-	if err := NewHttpRouter(e, cfg, health.New(time.Second), domain, token); err != nil {
+	if err := NewHttpRouter(e, cfg, health.New(time.Second), domain, token, enc); err != nil {
 		t.Fatal(err)
 	}
 	return &testServer{e: e, users: users, token: token}
@@ -156,25 +177,43 @@ func TestLoginErrors(t *testing.T) {
 	}
 }
 
+func TestLoginDatabaseFailureIsGeneric500(t *testing.T) {
+	s := newTestServer(t)
+	s.users.err = errors.New("dial tcp 10.0.0.1:3306: connection refused")
+	code, body := s.do(t, http.MethodPost, "/api/v1/auth/login", `{"email":"jane@example.com","password":"s3cret"}`, "")
+	if code != http.StatusInternalServerError || body["message"] != "internal server error" {
+		t.Fatalf("got %d %v", code, body)
+	}
+}
+
 func TestAuthMiddleware(t *testing.T) {
 	s := newTestServer(t)
 
-	other := jwt.NewAccessToken(jwt.Request{SignatureKey: "another-key", Issuer: "phoenix"}, 60)
-	foreign, err := other.GenerateToken(jwt.Params{ID: "7"})
+	ctx := context.Background()
+	other := newToken(t, strings.Repeat("x", jwt.MinSignatureKeyLength), "phoenix")
+	foreign, err := other.GenerateToken(ctx, jwt.Params{ID: "7"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	expired := jwt.NewAccessToken(jwt.Request{SignatureKey: "test-signature-key", Issuer: "phoenix"}, -60)
-	old, err := expired.GenerateToken(jwt.Params{ID: "7"})
+	wrongAud := newToken(t, testSignatureKey, "another-service")
+	misaimed, err := wrongAud.GenerateToken(ctx, jwt.Params{ID: "7"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	past := func() time.Time { return time.Now().Add(-2 * jwt.DefaultAccessDuration) }
+	expired := newToken(t, testSignatureKey, "phoenix", jwt.WithClock(past))
+	old, err := expired.GenerateToken(ctx, jwt.Params{ID: "7"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for name, bearer := range map[string]string{
-		"no token":      "",
-		"garbage token": "not-a-jwt",
-		"other signer":  foreign.GetStringToken(),
-		"expired token": old.GetStringToken(),
+		"no token":       "",
+		"garbage token":  "not-a-jwt",
+		"other signer":   foreign.GetStringToken(),
+		"other audience": misaimed.GetStringToken(),
+		"expired token":  old.GetStringToken(),
+		"no uid claim":   s.mustToken(t, jwt.Params{ID: "7"}),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if code, body := s.do(t, http.MethodGet, "/api/v1/users/me", "", bearer); code != http.StatusUnauthorized {
@@ -182,6 +221,16 @@ func TestAuthMiddleware(t *testing.T) {
 			}
 		})
 	}
+}
+
+// mustToken signs a token with the server's own key, so only the claims decide the outcome.
+func (s *testServer) mustToken(t *testing.T, p jwt.Params) string {
+	t.Helper()
+	resp, err := s.token.GenerateToken(context.Background(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp.GetStringToken()
 }
 
 func TestMeErrors(t *testing.T) {

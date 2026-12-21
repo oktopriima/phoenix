@@ -1,4 +1,4 @@
-// Package apperror holds errors that carry the HTTP status they should be answered with.
+// Package apperror Package app error holds errors that carry the HTTP status they should be answered with.
 // Usecases return them; response.Error turns them into a JSON response.
 package apperror
 
@@ -45,10 +45,9 @@ func Unprocessable(message string) *Error {
 	return New(http.StatusUnprocessableEntity, message)
 }
 
-// As returns the *Error in err's chain, if any.
+// As returns the *Error in an errs chain, if any.
 func As(err error) (*Error, bool) {
-	var appErr *Error
-	if errors.As(err, &appErr) {
+	if appErr, ok := errors.AsType[*Error](err); ok {
 		return appErr, true
 	}
 	return nil, false

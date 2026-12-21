@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
+	"github.com/oktopriima/phoenix/pkg/encryption"
 	"github.com/oktopriima/phoenix/src/app/entity/models"
 	"github.com/oktopriima/phoenix/src/app/helper"
 	"github.com/oktopriima/phoenix/src/app/modules/base/apperror"
@@ -33,28 +35,48 @@ func (f *fakeUsers) FindByEmail(_ context.Context, email string) (*models.User, 
 	return nil, repo.ErrNotFound
 }
 
-func newUsecase(users *fakeUsers) (Usecase, jwt.AccessToken) {
-	token := jwt.NewAccessToken(jwt.Request{SignatureKey: "test-signature-key", Issuer: "phoenix"}, 60)
-	return NewUsecase(users, token), token
+func newUsecase(t *testing.T, users *fakeUsers) (Usecase, jwt.AccessToken, *encryption.Encryptor) {
+	t.Helper()
+	token, err := jwt.NewAccessToken(jwt.Request{
+		SignatureKey: strings.Repeat("k", jwt.MinSignatureKeyLength),
+		Issuer:       "phoenix",
+		Audience:     "phoenix",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enc, err := encryption.New(strings.Repeat("e", encryption.MinKeyLength))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewUsecase(users, token, enc), token, enc
 }
 
 func TestLogin(t *testing.T) {
 	users := &fakeUsers{byEmail: map[string]*models.User{
 		"jane@example.com": {ID: 42, Email: "jane@example.com", Password: helper.GeneratePassword("s3cret")},
 	}}
-	uc, token := newUsecase(users)
+	uc, token, enc := newUsecase(t, users)
 
 	t.Run("valid credentials return a token for the user", func(t *testing.T) {
-		resp, err := uc.Login(context.Background(), dto.LoginRequest{Email: "jane@example.com", Password: "s3cret"})
+		got, err := uc.Login(context.Background(), dto.LoginRequest{Email: "jane@example.com", Password: "s3cret"})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if !token.Validate(resp.AccessToken) {
-			t.Fatal("access token does not validate")
+		resp := got.GetObject()
+		claims, err := token.Validate(resp.AccessToken)
+		if err != nil {
+			t.Fatalf("access token does not validate: %v", err)
 		}
-		claims, err := jwt.Extract(resp.AccessToken, token.GetSignatureKey())
-		if err != nil || claims.Id != "42" {
-			t.Fatalf("token subject: got %+v, %v", claims, err)
+		if claims.Subject != "42" {
+			t.Fatalf("token subject: got %q", claims.Subject)
+		}
+		var obj map[string]string
+		if err := claims.DecodeObj(&obj); err != nil {
+			t.Fatal(err)
+		}
+		if uid, err := enc.Decrypt(obj["uid"]); err != nil || uid != "42" {
+			t.Fatalf("uid claim: got %q, %v", uid, err)
 		}
 		if resp.TokenType != "Bearer" || resp.RefreshToken == "" || resp.ExpiredAt.IsZero() {
 			t.Fatalf("incomplete response: %+v", resp)
@@ -75,7 +97,7 @@ func TestLogin(t *testing.T) {
 	}
 
 	t.Run("database error is not an apperror", func(t *testing.T) {
-		uc, _ := newUsecase(&fakeUsers{err: errors.New("connection refused")})
+		uc, _, _ := newUsecase(t, &fakeUsers{err: errors.New("connection refused")})
 		_, err := uc.Login(context.Background(), dto.LoginRequest{Email: "jane@example.com", Password: "s3cret"})
 		if err == nil {
 			t.Fatal("expected error")

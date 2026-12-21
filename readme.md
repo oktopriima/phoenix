@@ -209,10 +209,10 @@ with `openssl rand -hex 32`.
 | `MYSQL_*` / `POSTGRES_*` | | `HOST`, `PORT`, `DATABASE`, `USER`, `PASSWORD` (+ `POSTGRES_SSLMODE`) |
 | `REDIS_ADDRESS` | *(empty)* | `host:port`; empty runs without Redis |
 | `REDIS_PASSWORD`, `REDIS_DATABASE`, `REDIS_POOL_SIZE` | `""`, `0`, `10` | |
-| `JWT_KEY` | **required** | signing key; the service refuses to start without it |
-| `JWT_ISSUER`, `JWT_AUDIENCE` | | checked on every token |
+| `JWT_KEY` | **required** | signing key, at least 32 characters; the service refuses to start without it |
+| `JWT_ISSUER`, `JWT_AUDIENCE` | **required** | checked on every token; the service refuses to start without them |
 | `JWT_DURATION` | `3600` | access token lifetime in seconds |
-| `ENCRYPTION_KEY` | *(empty)* | key for `pkg/encryption`, at least 32 characters; required only when something uses encryption |
+| `ENCRYPTION_KEY` | **required** | key for `pkg/encryption`, at least 32 characters; login and the auth middleware use it for the token's `uid` claim |
 | `LOG_DIRECTORY` | `log` | folder for the daily log files |
 | `LOG_FILE`, `LOG_HTTP`, `LOG_SQL` | `app.log`, `http.log`, `sql.log` | base names of the app, access and SQL logs |
 | `LOG_SQL_QUERIES` | `false` | `true` logs every SQL statement; otherwise only slow queries (>200ms) and errors |
@@ -223,9 +223,9 @@ with `openssl rand -hex 32`.
 go run ./src/cmd/application
 ```
 
-The service connects to the database at startup and exits with code 1 if it can't, or if `JWT_KEY` is
-empty. It stops on `Ctrl+C` or SIGTERM: `/health` starts failing, in-flight requests get up to 10 seconds
-to finish, then the database pool is closed.
+The service connects to the database at startup and exits with code 1 if it can't, or if `JWT_KEY`,
+`JWT_ISSUER`, `JWT_AUDIENCE` or `ENCRYPTION_KEY` is empty. It stops on `Ctrl+C` or SIGTERM: `/health`
+starts failing, in-flight requests get up to 10 seconds to finish, then the database pool is closed.
 
 ### Endpoints
 
@@ -303,8 +303,8 @@ phone, err := enc.Decrypt(value)          // "+6591234567", or encryption.ErrInv
   must read the data. Store it as a Kubernetes secret, not in the repository.
 - **Never change the key** once data is stored with it: values encrypted with the old key can no longer
   be decrypted.
-- `ENCRYPTION_KEY` is only required in services that inject `*encryption.Encryptor`; the service then
-  refuses to start without it.
+- `ENCRYPTION_KEY` is required because login and the auth middleware inject `*encryption.Encryptor`; the
+  service refuses to start without it.
 - The same text encrypts to a different value every time, so you cannot `WHERE column = ?` on an
   encrypted column.
 - The value is URL-safe base64 and `ceil((len + 29) × 4 / 3)` characters long, e.g. 59 characters for

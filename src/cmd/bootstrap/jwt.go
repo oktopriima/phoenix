@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"errors"
+	"time"
 
 	"github.com/oktopriima/phoenix/pkg/config"
 	"github.com/oktopriima/thor/jwt"
@@ -13,10 +14,12 @@ func NewJWT(container *dig.Container) *dig.Container {
 		if cfg.Jwt.Key == "" {
 			return nil, errors.New("JWT_KEY is empty")
 		}
+		// Refresh tokens are kept in thor's in-memory store (the default), so they only
+		// work on the instance that issued them.
 		return jwt.NewAccessToken(jwt.Request{
 			SignatureKey: cfg.Jwt.Key,
 			Issuer:       cfg.Jwt.Issuer,
 			Audience:     cfg.Jwt.Audience,
-		}, cfg.Jwt.Duration), nil
+		}, jwt.WithAccessDuration(time.Duration(cfg.Jwt.Duration)*time.Second))
 	})
 }

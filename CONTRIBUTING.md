@@ -12,7 +12,8 @@ configure it.
 
    ```sh
    cp example.env .env
-   # set MYSQL_* (or POSTGRES_*) and JWT_KEY=$(openssl rand -hex 32)
+   # set MYSQL_* (or POSTGRES_*), then JWT_KEY and ENCRYPTION_KEY,
+   # each to its own value from: openssl rand -hex 32
    ```
 
 3. Run it:

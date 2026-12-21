@@ -9,6 +9,7 @@ import (
 	"github.com/labstack/echo/v4"
 	echoMiddleware "github.com/labstack/echo/v4/middleware"
 	"github.com/oktopriima/phoenix/pkg/config"
+	"github.com/oktopriima/phoenix/pkg/encryption"
 	"github.com/oktopriima/phoenix/pkg/health"
 	"github.com/oktopriima/phoenix/pkg/logger"
 	"github.com/oktopriima/phoenix/src/app/modules/middleware"
@@ -16,7 +17,7 @@ import (
 )
 
 // NewHttpRouter registers the global middleware, the health endpoints, and the API routes.
-func NewHttpRouter(e *echo.Echo, cfg config.AppConfig, h *health.Registry, d RegisteredDomain, token jwt.AccessToken) error {
+func NewHttpRouter(e *echo.Echo, cfg config.AppConfig, h *health.Registry, d RegisteredDomain, token jwt.AccessToken, enc *encryption.Encryptor) error {
 	// the writer stays open for the lifetime of the process
 	httpLog, err := logger.NewDailyWriter(cfg.Log.Directory, cfg.Log.Http)
 	if err != nil {
@@ -48,7 +49,7 @@ func NewHttpRouter(e *echo.Echo, cfg config.AppConfig, h *health.Registry, d Reg
 	v1 := e.Group("/api/v1")
 	// Pass requireAuth to each protected route. Don't use v1.Group("", requireAuth) or v1.Use(requireAuth):
 	// Echo then adds a catch-all route for the group, so unknown URLs answer 401 instead of 404.
-	requireAuth := middleware.Auth(token)
+	requireAuth := middleware.Auth(token, enc)
 
 	// public
 	v1.POST("/auth/login", d.Auth.Login)

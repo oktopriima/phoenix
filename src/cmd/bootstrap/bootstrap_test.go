@@ -20,7 +20,10 @@ import (
 // that is missing from bootstrap fails here instead of at startup in Kubernetes.
 func TestEveryDependencyIsRegistered(t *testing.T) {
 	t.Setenv("CONFIG_PATH", t.TempDir()) // no .env file
-	t.Setenv("JWT_KEY", "test-key")
+	t.Setenv("JWT_KEY", strings.Repeat("k", jwt.MinSignatureKeyLength))
+	t.Setenv("JWT_ISSUER", "phoenix")
+	t.Setenv("JWT_AUDIENCE", "phoenix")
+	t.Setenv("ENCRYPTION_KEY", strings.Repeat("e", encryption.MinKeyLength))
 	t.Setenv("LOG_DIRECTORY", t.TempDir())
 	t.Setenv("REDIS_ADDRESS", "") // Redis is optional
 

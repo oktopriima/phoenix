@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/oktopriima/phoenix/pkg/encryption"
 	"github.com/oktopriima/phoenix/src/app/helper"
 	"github.com/oktopriima/phoenix/src/app/modules/base/apperror"
 	"github.com/oktopriima/phoenix/src/app/modules/base/repo"
@@ -21,10 +22,19 @@ type Usecase interface {
 type usecase struct {
 	users contract.UserContract
 	token jwt.AccessToken
+	enc   *encryption.Encryptor
 }
 
-func NewUsecase(users contract.UserContract, token jwt.AccessToken) Usecase {
-	return &usecase{users: users, token: token}
+func NewUsecase(
+	users contract.UserContract,
+	token jwt.AccessToken,
+	enc *encryption.Encryptor,
+) Usecase {
+	return &usecase{
+		users: users,
+		token: token,
+		enc:   enc,
+	}
 }
 
 // errInvalidCredentials is the same for an unknown email and a wrong password,
@@ -36,25 +46,39 @@ func errInvalidCredentials() error {
 func (u *usecase) Login(ctx context.Context, req dto.LoginRequest) (dto.LoginResponse, error) {
 	user, err := u.users.FindByEmail(ctx, req.Email)
 	if errors.Is(err, repo.ErrNotFound) {
-		return dto.LoginResponse{}, errInvalidCredentials()
+		return nil, errInvalidCredentials()
 	}
+
 	if err != nil {
-		return dto.LoginResponse{}, fmt.Errorf("find user by email: %w", err)
+		return nil, fmt.Errorf("find user by email: %w", err)
 	}
 
 	if !helper.CheckPassword(req.Password, user.Password) {
-		return dto.LoginResponse{}, errInvalidCredentials()
+		return nil, errInvalidCredentials()
 	}
 
-	token, err := u.token.GenerateToken(jwt.Params{ID: strconv.FormatInt(user.ID, 10)})
+	encID, err := u.enc.Encrypt(strconv.FormatInt(user.ID, 10))
 	if err != nil {
-		return dto.LoginResponse{}, fmt.Errorf("generate token: %w", err)
+		return nil, fmt.Errorf("encrypt user id: %w", err)
 	}
 
-	return dto.LoginResponse{
-		AccessToken:  token.GetStringToken(),
-		RefreshToken: token.GetStringRefreshToken(),
-		TokenType:    "Bearer",
-		ExpiredAt:    token.GetTimeExpiredAt(),
-	}, nil
+	token, err := u.token.GenerateToken(
+		ctx,
+		jwt.Params{
+			ID: strconv.FormatInt(user.ID, 10),
+			Obj: map[string]string{
+				"uid": encID,
+			},
+		},
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("generate token: %w", err)
+	}
+
+	return dto.NewLoginResponse(
+		token.GetStringToken(),
+		token.GetStringRefreshToken(),
+		token.GetTimeExpiredAt(),
+	), nil
 }
